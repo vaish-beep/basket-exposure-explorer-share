@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Find shared exposures across a stock basket using Reflexivity's Knowledge Graph.">
+  <title>Basket Exposure Explorer</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header class="top">
+    <div class="top-inner">
+      <div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span> Basket Exposure Explorer</div>
+      <div class="connection">
+        <span id="connection-state" class="muted">Checking connection</span>
+        <button id="connect" class="button secondary" type="button">Connect to Reflexivity</button>
+      </div>
+    </div>
+  </header>
+  <main>
+    <header class="intro">
+      <div class="intro-heading"><h1>Basket Explorer</h1>
+        <a id="open-benchmark" class="benchmark-shortcut" href="?view=beta#benchmark-performance"><span>Benchmark</span><strong>S&amp;P 500 (SPX) →</strong></a>
+      </div>
+      <p>Explore what your holdings have in common, how they move together, and what changes when you adjust a position.</p>
+    </header>
+    <div class="layout">
+      <aside>
+        <form id="basket-form" class="panel editor" aria-labelledby="positions-heading" novalidate>
+          <div class="section-heading">
+            <div>
+              <h2 id="positions-heading">Positions</h2>
+              <p class="small muted" id="position-count"></p>
+            </div>
+            <button class="button secondary" id="equalize" type="button">Equal weight</button>
+          </div>
+          <fieldset id="position-fields" aria-label="Edit positions">
+            <label class="lab-field basis-field"><span>Enter positions as</span><select id="entry-basis"><option value="dollars">Dollar amounts (USD)</option><option value="shares">Number of shares</option><option value="weight">Relative weights</option></select></label>
+            <label class="lab-field" id="conversion-nav" hidden><span>Basket value for conversion to USD</span><input id="reference-value" type="number" min="0.01" step="any" value="100000"></label>
+            <div class="position-grid position-labels" aria-hidden="true">
+              <span>Ticker</span><span id="unit-head">Value ($)</span><span>Allocation</span><span></span>
+            </div>
+            <ul id="position-list" class="position-list"></ul>
+            <button class="button secondary add-position" id="add-position" type="button">+ Add position</button>
+            <label class="cash-field lab-field"><span id="cash-label">Cash (USD)</span><input id="cash-input" type="number" min="0" step="any" value="0"></label>
+          </fieldset>
+          <p id="position-error" class="small position-error" role="status" hidden></p>
+          <div class="allocation">
+            <div class="allocation-heading"><span>Basket allocation</span><span id="allocation-total"></span></div>
+            <div id="allocation-bar" class="allocation-bar" aria-hidden="true"></div>
+            <p class="muted small" id="weight-help">Edit weights to see each position’s share of the basket.</p>
+          </div>
+          <div class="tool-line"><button class="button secondary" id="load-data" type="button">Load market data</button><button class="button secondary" id="open-save" type="button">Save / compare</button></div>
+          <p id="data-source" class="small muted" role="status"></p>
+          <button class="button primary analyze" id="analyze" type="submit">Analyze positions</button>
+          <div class="editor-tools">
+            <details id="paste-positions">
+              <summary>Paste a basket</summary>
+              <div class="paste-panel">
+                <label for="basket" class="small">Tickers and position sizes</label>
+                <textarea id="basket" rows="3" spellcheck="false" aria-describedby="basket-help" placeholder="AAPL:60000, MSFT:40000"></textarea>
+                <p class="muted small" id="basket-help">Sizes use the selected entry unit. Separate tickers with commas or new lines. Use <code>TICKER@EXCHANGE</code> to specify a listing.</p>
+                <button class="button secondary" id="apply-paste" type="button">Replace positions</button>
+                <p id="paste-error" class="small position-error" role="status" hidden></p>
+              </div>
+            </details>
+            <button class="button text-button" id="sample" type="button">Load equal-dollar sample</button>
+          </div>
+        </form>
+        <section id="holdings-panel" class="panel holdings" hidden aria-labelledby="holdings-heading">
+          <h2 id="holdings-heading">Analyzed holdings</h2>
+          <div id="holdings"></div>
+        </section>
+      </aside>
+      <section class="results" aria-label="Basket analysis">
+        <nav class="report-nav" aria-label="Basket views">
+          <button id="show-exposures" type="button" aria-controls="exposures-view" aria-pressed="true">Exposures</button>
+          <button id="show-themes" type="button" aria-controls="themes-view" aria-pressed="false">Theme sensitivity</button>
+          <button id="show-risk" type="button" aria-controls="risk-view" aria-pressed="false">Risk &amp; simulation</button>
+          <button id="show-events" type="button" aria-controls="events-view" aria-pressed="false">Event replay</button>
+          <button id="show-compare" type="button" aria-controls="compare-view" aria-pressed="false">Saved baskets</button>
+          <button id="show-beta" type="button" aria-controls="benchmark-sections benchmark-performance beta-view factor-benchmarks" aria-pressed="false">Benchmark &amp; beta</button>
+          <button id="show-watch" type="button" aria-controls="watch-view" aria-pressed="false">Hypotheses &amp; alerts<span id="watch-count" class="watch-alert-count"></span></button>
+          <button id="show-charts" type="button" aria-controls="charts-view" aria-pressed="false">Ticker charts</button>
+        </nav>
+        <nav id="benchmark-sections" class="tabs benchmark-sections" aria-label="Benchmark sections" hidden>
+          <button type="button" id="market-section" class="tab" aria-controls="benchmark-performance beta-view" aria-pressed="true">Market &amp; beta</button>
+          <button type="button" id="factor-section" class="tab" aria-controls="factor-benchmarks" aria-pressed="false">Factor benchmarks</button>
+          <button type="button" id="country-section" class="tab" aria-controls="watch-view">Country &amp; currency beta</button>
+        </nav>
+        <section id="themes-view" class="theme-panel" aria-labelledby="themes-heading" hidden>
+          <div class="results-header"><div><h2 id="themes-heading">Theme sensitivity</h2>
+            <p class="small muted">Use the Knowledge Graph to see which holdings are linked to a theme, then measure how strongly each one actually moves with it.</p></div></div>
+          <ol class="theme-steps">
+            <li><strong>Graph links</strong><span>The Knowledge Graph ranks the companies exposed to a theme and where your holdings sit in that ranking.</span></li>
+            <li><strong>Theme factor</strong><span>The theme's top-ranked companies outside your basket form an equal-weight daily return index.</span></li>
+            <li><strong>Theme beta</strong><span>Each holding is regressed on the S&amp;P 500 and the theme factor to estimate its sensitivity beyond the market.</span></li>
+          </ol>
+          <div id="theme-chips" class="tabs theme-chips" role="group" aria-label="Themes the graph links to this basket"></div>
+          <div class="lab-controls theme-controls">
+            <label class="lab-field"><span>Theme</span><input id="theme-query" type="text" maxlength="80" autocomplete="off" placeholder="e.g. Artificial intelligence"></label>
+            <label class="lab-field"><span>Theme companies</span><select id="theme-size"><option value="10">Top 10</option><option value="20" selected>Top 20</option><option value="30">Top 30</option></select></label>
+          </div>
+          <button id="theme-run" class="button" type="button">Estimate theme betas</button>
+          <p id="theme-status" class="small muted" role="status"></p>
+          <div id="theme-results"></div>
+        </section>
+        <section id="watch-view" aria-label="Hypotheses and exposure alerts" hidden><h2>Hypotheses &amp; alerts</h2><p id="watch-start" class="small muted">Loading exposure monitor…</p></section>
+        <section id="factor-benchmarks" aria-labelledby="factor-title" hidden>
+          <h2 id="factor-title">Factor benchmarks</h2>
+          <div class="lab-controls"><label class="lab-field"><span>Benchmark basket</span>
+            <select id="factor-reference"><option value="fixed">Fixed · Equal-weight AAPL / MSFT / NVDA</option></select>
+          </label></div>
+          <p id="factor-reference-weights" class="small muted"></p>
+          <fieldset id="factor-choices" class="factor-choices"><legend>Factors</legend></fieldset>
+          <p id="factor-selection" class="small muted" role="status"></p>
+          <p id="factor-data" class="lab-note small muted"></p>
+          <button type="button" id="factor-load" class="button secondary">Load data for both baskets</button>
+          <p id="factor-load-status" class="small muted" role="status"></p>
+          <div id="factor-summary"></div>
+          <section id="factor-detail" aria-label="Holding contributions"></section>
+        </section>
+        <section id="benchmark-performance" class="benchmark-panel" aria-labelledby="benchmark-heading" hidden>
+          <div class="benchmark-head">
+            <div><h2 id="benchmark-heading">Basket vs S&amp;P 500</h2><p id="benchmark-source" class="small muted">SPX · USD price index</p></div>
+            <label class="lab-field"><span>Performance period</span><select id="benchmark-period">
+              <option value="21">1 month</option><option value="63">3 months</option><option value="126">6 months</option>
+              <option value="252" selected>1 year</option><option value="504">2 years</option>
+            </select></label>
+          </div>
+          <div id="benchmark-metrics" class="lab-metrics"></div>
+          <p id="benchmark-status" class="notice" role="status" hidden></p>
+          <button id="benchmark-load" class="button secondary" type="button" hidden>Load market data for comparison</button>
+          <figure id="benchmark-figure" hidden>
+            <figcaption><h3>Growth of $100</h3><div class="benchmark-key">
+              <span id="benchmark-basket-key" class="key-basket">Basket</span><span class="key-index">S&amp;P 500</span>
+            </div></figcaption>
+            <canvas id="benchmark-chart" role="img" aria-label="Historical basket and S&amp;P 500 price returns"></canvas>
+            <label class="benchmark-inspect"><span>Inspect a date</span><output id="benchmark-readout" for="benchmark-cursor"></output>
+              <input id="benchmark-cursor" type="range" min="0" value="0" aria-label="Inspect a benchmark trading date"></label>
+          </figure>
+          <p class="small muted lab-note">Historical replay of the current allocation, rebalanced daily. Both series use USD price returns before dividends and fees. Cash earns 0%. Gaps use unrounded returns.</p>
+          <details id="benchmark-drivers" class="beta-method" hidden><summary>Which holdings drove the gap?</summary><div id="benchmark-attribution"></div></details>
+        </section>
+        <section id="exposures-view" aria-labelledby="results-heading">
+        <div class="results-header">
+          <div><h2 id="results-heading">Basket exposures</h2><p id="source-label" class="muted small"></p></div>
+          <span id="mode" class="flag" hidden></span>
+        </div>
+        <div id="categories" class="tabs" role="group" aria-label="Exposure categories"></div>
+        <div id="graph-exposure-panel">
+        <p id="stale" class="notice stale" role="status" hidden>Some positions have no graph coverage in this result. Analyze positions to refresh their relationships.</p>
+        <p id="notice" role="status" aria-live="polite" class="notice" hidden></p>
+        <div id="report" hidden>
+          <div class="exposure-pair"><figure class="exposure-pie" id="exposure-pie" aria-labelledby="pie-title" hidden>
+            <figcaption>
+              <h3 id="pie-title"></h3>
+              <p class="small muted">Each holding’s weight is split evenly across its top matches in this category.</p>
+            </figcaption>
+            <div class="pie-layout">
+              <canvas id="pie-plot" aria-hidden="true"></canvas>
+              <ul id="pie-legend" aria-label="Share of total basket"></ul>
+            </div>
+          </figure><section id="overlap" class="lab-card overlap-panel" aria-label="Holdings by exposure"></section></div>
+          <div id="revenue-box"></div>
+          <p class="metric-explainer" id="product-help" hidden>Open a product to see reported revenue, growth, backlog, or adoption metrics where Reflexivity’s evidence includes them.</p>
+          <p class="metric-explainer">Weight in linked companies counts the full position for each top-three relationship. One holding can appear under several exposures.</p>
+          <div class="result-columns"><span>Exposure</span><span>Weight in linked companies</span></div>
+          <ul id="exposure-list" class="exposures"></ul>
+        </div>
+        </div>
+        </section>
+        <section id="risk-view" aria-labelledby="risk-heading">
+          <div class="results-header"><div><h2 id="risk-heading">Risk &amp; simulation</h2><p class="small muted">Price sensitivity, joint selloffs and potential losses.</p></div></div>
+          <div id="risk-body"></div>
+          <details id="risk-example" class="beta-method"><summary>View a worked risk example</summary><div id="risk-example-body"></div></details></section>
+        <section id="events-view" aria-labelledby="event-heading"><h2 id="event-heading">Event replay</h2>
+          <p class="small muted">Choose an announcement to see how each holding contributed to the basket return.</p>
+          <div id="events-body"></div>
+          <details id="events-example" class="beta-method"><summary>View a worked replay example</summary><div id="events-example-body"></div></details></section>
+        <section id="compare-view" hidden aria-labelledby="compare-heading"><h2 id="compare-heading">Saved baskets</h2>
+          <p class="small muted">Save a dated version and trace an exposure change to its holdings and sources.</p><div id="compare-body"></div></section>
+        <section id="beta-view" aria-labelledby="beta-heading" hidden>
+          <div class="results-header beta-header">
+            <div><h2 id="beta-heading">Portfolio market beta</h2>
+              <p class="muted small">Daily price returns against the S&amp;P 500 index (SPX).</p></div>
+            <label for="beta-window">Lookback
+              <select id="beta-window">
+                <option value="6M">6 months</option><option value="1Y" selected>1 year</option><option value="2Y">2 years</option>
+              </select>
+            </label>
+          </div>
+          <p id="beta-status" class="notice" role="status" hidden></p>
+          <button id="beta-action" type="button" class="button secondary">Calculate market beta</button>
+          <div id="beta-results" hidden>
+            <div id="beta-metrics" class="beta-metrics" hidden>
+              <div class="beta-card beta-primary">
+                <h3>Portfolio beta</h3>
+                <strong id="beta-value"></strong>
+                <p>S&amp;P 500 benchmark beta · 1.00</p>
+              </div>
+              <div class="beta-card">
+                <h3>Market-linked basket move</h3>
+                <strong id="beta-impact"></strong>
+                <label for="beta-shock">S&amp;P 500 move <output id="beta-shock-label" for="beta-shock"></output></label>
+                <input id="beta-shock" type="range" min="-5" max="5" step="0.5" value="1" aria-label="Hypothetical S&amp;P 500 move in percent">
+              </div>
+            </div>
+            <p id="beta-sample" class="small muted"></p>
+            <h3 class="beta-table-title">Holding contributions</h3>
+            <div class="beta-table-wrap">
+              <table class="beta-table" aria-label="Holding contributions to portfolio beta">
+                <thead><tr><th scope="col">Listing</th><th scope="col">Allocation</th><th scope="col">Stock beta</th><th scope="col">Contribution</th></tr></thead>
+                <tbody id="beta-rows"></tbody>
+                <tfoot id="beta-total"></tfoot>
+              </table>
+            </div>
+            <p id="beta-table-note" class="small muted" hidden>Contributions are in beta points. The total uses unrounded values.</p>
+          </div>
+          <details class="beta-method">
+            <summary>How market beta is calculated</summary>
+            <p>Reflexivity identifies each listing. Its Calculator supplies daily USD stock prices and the S&amp;P 500 price index. The calculation uses the provider’s prices as supplied. The feed gives no separate dividend or split adjustment flag.</p>
+            <p>Stock beta is the slope of daily stock returns against index returns, with an intercept. Every stock uses the same dates and both prices for each return. The lookbacks target 126, 252 or 504 index sessions before today in New York. At least 80% must match across all holdings.</p>
+            <p>Each holding contributes its normalized allocation times its beta. The contributions add up to portfolio beta at your current weights. The slider multiplies this historical estimate by a hypothetical index move. Actual returns also reflect company-specific changes.</p>
+          </details>
+        </section>
+        <section id="charts-view" aria-labelledby="charts-heading" hidden>
+          <h2 id="charts-heading">Ticker charts</h2>
+          <div class="chart-controls">
+            <label for="chart-ticker">Position
+              <select id="chart-ticker"></select>
+            </label>
+            <label for="chart-source">Data source
+              <select id="chart-source">
+                <option value="scenario">Reflexivity Scenario Insights</option>
+                <option value="price">Reflexivity Price History</option>
+              </select>
+            </label>
+            <label for="chart-period" id="price-filter" hidden>Range
+              <select id="chart-period">
+                <option>1M</option><option selected>3M</option><option>6M</option><option>1Y</option>
+              </select>
+            </label>
+          </div>
+          <label id="scenario-filter" for="chart-scenario" hidden>Published scenario
+            <select id="chart-scenario"></select>
+          </label>
+          <p id="chart-status" class="notice" role="status" hidden></p>
+          <figure id="chart-figure" class="chart-figure" hidden aria-labelledby="series-title">
+            <figcaption>
+              <h3 id="series-title"></h3>
+              <p id="series-source" class="small muted"></p>
+            </figcaption>
+            <div id="series-legend" class="series-legend small muted"></div>
+            <p id="series-unit" class="small muted"></p>
+            <canvas id="series-plot" aria-hidden="true"></canvas>
+            <div class="series-inspect">
+              <label for="series-index">Inspect a date</label>
+              <output id="series-value" for="series-index"></output>
+            </div>
+            <input id="series-index" type="range" min="0" value="0">
+          </figure>
+        </section>
+      </section>
+    </div>
+  </main>
+  <dialog id="details" aria-labelledby="detail-title">
+    <div class="dialog-head">
+      <div><p id="detail-category" class="muted small"></p><h2 id="detail-title"></h2></div>
+      <button type="button" class="button secondary" id="close-detail" autofocus>Close</button>
+    </div>
+    <p id="detail-summary"></p>
+    <div id="detail-members"></div><div id="detail-trim"></div>
+  </dialog>
+</body>
+</html>

@@ -1,0 +1,9 @@
+node_modules/
+sample.json
+.env
+.env.*
+*.log
+.DS_Store
+market-sample.json
+watch-study.json
+.basket-watch/
