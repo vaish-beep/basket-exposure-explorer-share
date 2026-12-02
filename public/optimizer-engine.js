@@ -330,6 +330,17 @@ export function factorModel(inputs, panel, factors = []) {
     p = k + 1;
   const need = Math.ceil(0.8 * Math.min(sample.target, 252));
   if (T < need) return { issue: "Only " + T + " days have every factor return. At least " + need + " are required." };
+  // Market-adjust every other factor (as Theme sensitivity does): replace it by the part the S&P 500
+  // does not explain. The market beta is then each stock's plain market beta, and a factor beta is
+  // the response to a factor move beyond the market. Overlap with the market cannot distort either.
+  const mBar = sum(obs.map((o) => o.x[0])) / T,
+    mVar = sum(obs.map((o) => (o.x[0] - mBar) ** 2));
+  if (!(mVar > 0)) return { issue: "Insufficient market variation." };
+  for (let a = 1; a < k; a++) {
+    const fBar = sum(obs.map((o) => o.x[a])) / T,
+      slope = sum(obs.map((o) => (o.x[0] - mBar) * (o.x[a] - fBar))) / mVar;
+    for (const o of obs) o.x[a] = o.x[a] - fBar - slope * (o.x[0] - mBar);
+  }
   const XtX = matrix(p, p);
   for (const o of obs) {
     const row = [1, ...o.x];
@@ -414,6 +425,7 @@ export function scenarioReturns(sample, horizon) {
 
 // ---------------------------------------------------------------- shared constraints
 // Head variables: w (n) then, with a turnover limit, u (n) where u ≥ |w − w0|.
+// The turnover limit is one-way, the share of the basket bought (which equals the share sold).
 // Exposure bands: { vector (n), lo, hi } on Σ vector_i w_i.
 function constraints(inputs, { maxWeight = 1, turnover = null, bands = [] }, nExtra = 0) {
   const { n, w0, equity } = inputs;
@@ -438,7 +450,7 @@ function constraints(inputs, { maxWeight = 1, turnover = null, bands = [] }, nEx
       h.push(-w0[i]);
     }
     G.push(row(Array.from({ length: n }, (_, i) => n + i), new Array(n).fill(1)));
-    h.push(turnover);
+    h.push(2 * turnover); // the limit is one-way: buys (= sells) ≤ turnover
   }
   const A = [Float64Array.from({ length: nHead }, (_, i) => (i < n ? 1 : 0))],
     b = [equity];

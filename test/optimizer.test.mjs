@@ -66,9 +66,10 @@ test("minimum variance matches the closed form Σ⁻¹1 / 1ᵀΣ⁻¹1", () => {
 
 test("weight caps and the turnover limit bind", () => {
   close(meanVariance(two(), sigma, null, { maxWeight: 0.6 }).weights[0], 0.6);
+  // one-way limit: buy at most 10% of the basket (and sell the same)
   const slow = meanVariance(two(), sigma, null, { turnover: 0.1 });
-  close(slow.weights[0], 0.55);
-  close(slow.weights[1], 0.45);
+  close(slow.weights[0], 0.6);
+  close(slow.weights[1], 0.4);
   assert.ok(meanVariance(two(), sigma, null, { maxWeight: 0.4 }).issue);
 });
 
@@ -156,9 +157,12 @@ test("joint factor regression recovers betas and the factor optimizer hits a tar
   const inputs = optimizerInputs(panel, book, 252);
   assert.equal(inputs.issue, undefined);
   const model = factorModel(inputs, panel, [factor]);
-  close(model.beta[0][0], 1.2, 0.05);
+  // factor betas are unchanged by market-adjusting the factor (Frisch-Waugh-Lovell)
   close(model.beta[0][1], 0.8, 0.05);
   close(model.beta[1][1], -0.2, 0.05);
+  // the market beta equals the plain one-factor market beta once other factors are market-adjusted
+  const plain = factorModel(inputs, panel, []);
+  inputs.labels.forEach((_, i) => close(model.beta[i][0], plain.beta[i][0], 1e-9));
   const before = exposures(inputs.w0, model)[1].value;
   const out = factorTarget(inputs, model, [{ factor: 1, lo: -0.05, hi: 0.05 }], { maxWeight: 0.8 });
   const after = exposures(out.weights, model)[1].value;

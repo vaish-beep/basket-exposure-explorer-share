@@ -149,7 +149,7 @@ export function createOptimizeView(context, { apply, factors: extraFactors = () 
     cap.onchange = () => ((state.maxWeight = +cap.value), draw());
     const turn = select([["", "No limit"], [0.05, "5%"], [0.1, "10%"], [0.2, "20%"], [0.4, "40%"]], state.turnover);
     turn.onchange = () => ((state.turnover = turn.value), draw());
-    wrap.append(field("Lookback", look), field("Max weight per stock", cap), field("Turnover limit", turn));
+    wrap.append(field("Lookback", look), field("Max weight per stock", cap), field("Turnover limit (one-way)", turn));
     if (state.method === "mvo") {
       const lam = select([[0.5, "0.5 · aggressive"], [1.25, "1.25 · market (δ = 2.5)"], [2.5, "2.5"], [5, "5"], [10, "10 · cautious"]], state.riskAversion);
       lam.onchange = () => ((state.riskAversion = +lam.value), draw());
@@ -354,7 +354,7 @@ function method(inputs, cov, model, scenarios) {
     el("summary", "How the optimizers work and what they assume"),
     note("Inputs: " + inputs.T + " aligned daily USD price returns (the Risk page's sample). Cash earns zero and stays fixed. Only the equity sleeve is reallocated, long-only, with your weight cap and turnover limit."),
     note("Covariance: the sample covariance shrunk " + pct(cov.shrinkage, 0) + " toward a scaled identity (Ledoit-Wolf), so noisy correlations cannot create fake hedges."),
-    note("Factor model: one regression of every holding on the S&P 500" + (model.names.length > 1 ? " and " + model.names.slice(1).join(", ") : "") + ". Betas are shrunk toward the cross-section average in proportion to their standard error. Overlapping factors are not double counted."),
+    note("Factor model: one regression of every holding on the S&P 500" + (model.names.length > 1 ? " and the market-adjusted " + model.names.slice(1).join(", ") : "") + ". Betas are shrunk toward the cross-section average in proportion to their standard error. Overlapping factors are not double counted."),
     note("Mean-variance assumes returns are described by their mean and covariance. Return forecasts are the weakest input, so the default uses none."),
     note("Minimum CVaR uses " + scenarios.length + " overlapping historical windows, each equally likely. It cannot anticipate a loss larger than any in the sample."),
     note("All three assume the lookback describes the next period and ignore trading costs beyond the turnover limit. Treat proposals as a starting point, not advice."),

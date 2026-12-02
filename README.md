@@ -47,7 +47,7 @@ Raw momentum compounds the USD total-return index over the prior year through 30
 
 ## Optimize
 
-Open **Optimize** to propose new weights for the equity sleeve. Cash stays fixed, positions are long-only, and every optimizer shares the same limits: lookback (126, 252 or 504 sessions), maximum weight per stock and an optional turnover limit (the one-way sum of weight changes). All three run locally on the market panel already loaded for the basket, with a built-in interior-point solver. **Apply proposed weights to editor** writes the result back in the editor's units.
+Open **Optimize** to propose new weights for the equity sleeve. Cash stays fixed, positions are long-only, and every optimizer shares the same limits: lookback (126, 252 or 504 sessions), maximum weight per stock and an optional one-way turnover limit (the share of the basket bought, which equals the share sold). All three run locally on the market panel already loaded for the basket, with a built-in interior-point solver. **Apply proposed weights to editor** writes the result back in the editor's units.
 
 | Optimizer | What it solves | Main assumption |
 | --- | --- | --- |
@@ -57,7 +57,7 @@ Open **Optimize** to propose new weights for the equity sleeve. Cash stays fixed
 
 **Covariance.** The sample covariance of daily USD price returns is shrunk toward a scaled identity (Ledoit-Wolf), so noisy correlations cannot create fake hedges. The page shows the shrinkage intensity.
 
-**Factor model.** Every holding is regressed once, jointly, on the S&P 500 and each selected factor, so overlapping factors are not double counted. An estimated theme from **Theme sensitivity**, and any country or currency series present in the market data, can be selected as factors. Betas are shrunk toward the basket's average in proportion to their standard error (Vasicek / empirical Bayes). The factor covariance is BΣ_FBᵀ plus specific variance. When no allocation meets the limits, the page shows the exposure range the weight cap and turnover limit can reach.
+**Factor model.** Every holding is regressed once, jointly, on the S&P 500 and each selected factor, so overlapping factors are not double counted. As in **Theme sensitivity**, each factor is first market-adjusted (only the part the S&P 500 does not explain is used), so the market beta is each stock's plain market beta and a factor beta is the response to a factor move beyond the market. An estimated theme from **Theme sensitivity**, and any country or currency series present in the market data, can be selected as factors. Betas are shrunk toward the basket's average in proportion to their standard error (Vasicek / empirical Bayes). The factor covariance is BΣ_FBᵀ plus specific variance. When no allocation meets the limits, the page shows the exposure range the weight cap and turnover limit can reach.
 
 **Return forecasts for mean-variance.** The default uses none. **Your views (Black-Litterman)** starts from the implied return that makes today's weights optimal at the chosen risk aversion, so with no views nothing changes. A view above a holding's implied return adds weight, and a view below it removes weight, in proportion to your confidence (τ = 0.05). **Historical, shrunk** moves each one-year mean toward the basket average (James-Stein). Past returns are a weak forecast. The frontier traces the best basket for each risk aversion under the same limits.
 
