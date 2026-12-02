@@ -1,4 +1,5 @@
-import { alignLevels, minDailyMembers, minMemberCoverage, significant, themeSensitivity, themeWindow } from "./theme-engine.js";
+import { alignLevels, minDailyMembers, minMemberCoverage, significant, themeFactor, themeSensitivity, themeWindow } from "./theme-engine.js";
+import { stockFor } from "./risk-engine.js";
 import { byId, button, el, metric, note, pct, table, usd } from "./view-helpers.js";
 
 const themeTypes = { macro_theme: "Macro", financial_theme: "Financial", theme: "Business" };
@@ -155,8 +156,18 @@ export function createThemeView({ context, request, connect, loadMarket, market 
     results.append(method);
   }
 
+  // The estimated theme as a factor return series on the current panel, for the optimizer.
+  function factor() {
+    const c = context();
+    if (!data || dataKey !== keyFor() || !c.panel || !c.book?.stocks) return null;
+    const tags = new Set(c.book.stocks.map(s => stockFor(c.panel, s.label)?.tag).filter(Boolean));
+    const f = themeFactor(c.panel.days, data.constituents.map(m => ({ ...m, price: alignLevels(c.panel.days, data.days, m.price) })), tags);
+    if (f.used < minDailyMembers) return null;
+    return { id: "theme", label: data.theme.label + " theme", returns: i => f.returns[i] ?? NaN };
+  }
   return {
     setActive(next) { active = next; draw(); },
     draw,
+    factor,
   };
 }

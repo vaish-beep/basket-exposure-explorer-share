@@ -82,6 +82,7 @@
           <button id="show-compare" type="button" aria-controls="compare-view" aria-pressed="false">Saved baskets</button>
           <button id="show-beta" type="button" aria-controls="benchmark-sections benchmark-performance beta-view factor-benchmarks" aria-pressed="false">Benchmark &amp; beta</button>
           <button id="show-watch" type="button" aria-controls="watch-view" aria-pressed="false">Hypotheses &amp; alerts<span id="watch-count" class="watch-alert-count"></span></button>
+          <button id="show-optimize" type="button" aria-controls="optimize-view" aria-pressed="false">Optimize</button>
           <button id="show-charts" type="button" aria-controls="charts-view" aria-pressed="false">Ticker charts</button>
         </nav>
         <nav id="benchmark-sections" class="tabs benchmark-sections" aria-label="Benchmark sections" hidden>
@@ -175,6 +176,9 @@
           <div class="results-header"><div><h2 id="risk-heading">Risk &amp; simulation</h2><p class="small muted">Price sensitivity, joint selloffs and potential losses.</p></div></div>
           <div id="risk-body"></div>
           <details id="risk-example" class="beta-method"><summary>View a worked risk example</summary><div id="risk-example-body"></div></details></section>
+        <section id="optimize-view" aria-labelledby="optimize-heading" hidden>
+          <div class="results-header"><div><h2 id="optimize-heading">Optimize</h2><p class="small muted">Propose new weights for the equity sleeve: hit factor targets, trade return against variance, or cut tail loss.</p></div></div>
+          <div id="optimize-body"></div></section>
         <section id="events-view" aria-labelledby="event-heading"><h2 id="event-heading">Event replay</h2>
           <p class="small muted">Choose an announcement to see how each holding contributed to the basket return.</p>
           <div id="events-body"></div>

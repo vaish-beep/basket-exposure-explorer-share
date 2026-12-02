@@ -335,3 +335,11 @@ dialog::backdrop { background: rgb(20 37 28 / 42%); }
 .theme-hidden { color: var(--negative); font-weight: 650; }
 .theme-unpriced, .theme-none { color: var(--muted); }
 #theme-status.error { color: var(--negative); }
+
+.opt-frontier { width: 100%; max-width: 620px; height: auto; display: block; margin-top: 10px; font: 11px system-ui; fill: var(--muted); }
+.opt-frontier .axis { stroke: var(--border); }
+.opt-frontier .line { fill: none; stroke: var(--accent); stroke-width: 2.5; }
+.opt-frontier .now { fill: white; stroke: var(--muted); stroke-width: 2; }
+.opt-frontier .pick { fill: var(--accent); }
+#optimize-body > label, #optimize-body .lab-controls > label { display: inline-flex; align-items: center; gap: 6px; margin-right: 14px; }
+#optimize-body .lab-controls select { min-width: 7.5rem; }
