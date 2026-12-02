@@ -10,6 +10,7 @@ import {createBenchmarkView, createFactorBenchmarks} from "./benchmark-view.js";
 import {createThemeView} from "./theme-view.js";
 import {createCompareView, snapshots} from "./compare-view.js";
 import {createReplayView,showReplayExample} from "./replay-view.js";
+import {createOptimizeView} from "./optimize-view.js";
 
 const byId = id => document.getElementById(id);
 const categories = {
@@ -55,7 +56,7 @@ let evidenceCache = new Map();
 let positions = [];
 const charts = createCharts(request);
 const beta = createBetaView(request, beginConnection);
-const views = ["exposures", "themes", "risk", "events", "compare", "beta", "charts"];
+const views = ["exposures", "themes", "risk", "events", "compare", "beta", "optimize", "charts"];
 let activeView="exposures", basis="dollars", cashInput="0", study, livePanel, panel, book, rawGraph, valuationIssue;
 let marketMessage="", marketLoading=false, marketToken=0, scenarioValue=100000;
 function valueForReplay(replayPanel) {
@@ -80,6 +81,7 @@ let benchmarkSection = (linkedSection ?? sessionStorage.getItem(sectionKey)) ===
 sessionStorage.setItem(sectionKey, benchmarkSection);
 const factors = createFactorBenchmarks(context, snapshots, request, beginConnection);
 const themes = createThemeView({context, request, connect: beginConnection, loadMarket, market: () => ({marketLoading, marketMessage})});
+const drawOptimize = createOptimizeView(context, {apply: applyWeights, factors: () => [themes.factor()].filter(Boolean)}, byId("optimize-body")).draw;
 
 function chooseBenchmarkSection(section) {
   benchmarkSection = section;
@@ -122,6 +124,7 @@ function analysisView() {
   if (panelIsVisible("risk")) drawRisk();
   if (panelIsVisible("compare")) drawCompare();
   if (panelIsVisible("events")) drawEvents();
+  if (panelIsVisible("optimize")) drawOptimize();
 }
 
 function showView(view) {
@@ -792,6 +795,22 @@ function applyTrim(label, delta) {
   }));
   cashInput = String(+(basis === "weight" ? newCash * 100 : newCash * before.nav).toFixed(9));
   detail.close();
+  renderPositions();
+  savePositions();
+}
+// Set the equity sleeve to optimizer weights (shares of the whole basket). Cash is unchanged.
+function applyWeights(weights) {
+  if (!book?.stocks || book.issue) return;
+  const before = book;
+  positions = before.stocks
+    .map((s) => ({ ...s, weight: weights.get(s.label) ?? s.weight }))
+    .filter((s) => s.weight > 1e-9)
+    .map((s) => ({
+      ticker: s.label,
+      weight: String(
+        basis === "shares" ? +((s.weight * before.nav) / s.price).toFixed(4) : basis === "dollars" ? +(s.weight * before.nav).toFixed(2) : +(s.weight * 100).toFixed(4),
+      ),
+    }));
   renderPositions();
   savePositions();
 }

@@ -45,6 +45,24 @@ The risk table also computes historical and simulated S&P 500 VaR and expected s
 
 Raw momentum compounds the USD total-return index over the prior year through 30 calendar days before the scoring date. Daily turnover averages volume divided by shares outstanding over 30 sessions. Market cap measures issuer size. Official Morningstar scores and historical peer percentiles require additional provider data.
 
+## Optimize
+
+Open **Optimize** to propose new weights for the equity sleeve. Cash stays fixed, positions are long-only, and every optimizer shares the same limits: lookback (126, 252 or 504 sessions), maximum weight per stock and an optional turnover limit (the one-way sum of weight changes). All three run locally on the market panel already loaded for the basket, with a built-in interior-point solver. **Apply proposed weights to editor** writes the result back in the editor's units.
+
+| Optimizer | What it solves | Main assumption |
+| --- | --- | --- |
+| **Factor-beta targeting** | The smallest risk-weighted change from today's weights, (w − w₀)ᵀΣ(w − w₀), that brings each chosen factor exposure inside the limits you set | Last year's betas describe the next period |
+| **Mean-variance (Markowitz)** | Maximize μᵀw − λ·wᵀΣw. With no return forecast this is the minimum-variance basket | Returns are described by their mean and covariance |
+| **Minimum CVaR** | Minimize expected shortfall over the basket's own overlapping 1-, 5- or 20-session historical windows (Rockafellar-Uryasev linear program) | Each historical window is equally likely, and no loss is larger than any in the sample |
+
+**Covariance.** The sample covariance of daily USD price returns is shrunk toward a scaled identity (Ledoit-Wolf), so noisy correlations cannot create fake hedges. The page shows the shrinkage intensity.
+
+**Factor model.** Every holding is regressed once, jointly, on the S&P 500 and each selected factor, so overlapping factors are not double counted. An estimated theme from **Theme sensitivity**, and any country or currency series present in the market data, can be selected as factors. Betas are shrunk toward the basket's average in proportion to their standard error (Vasicek / empirical Bayes). The factor covariance is BΣ_FBᵀ plus specific variance. When no allocation meets the limits, the page shows the exposure range the weight cap and turnover limit can reach.
+
+**Return forecasts for mean-variance.** The default uses none. **Your views (Black-Litterman)** starts from the implied return that makes today's weights optimal at the chosen risk aversion, so with no views nothing changes. A view above a holding's implied return adds weight, and a view below it removes weight, in proportion to your confidence (τ = 0.05). **Historical, shrunk** moves each one-year mean toward the basket average (James-Stein). Past returns are a weak forecast. The frontier traces the best basket for each risk aversion under the same limits.
+
+Results compare current and proposed annual volatility, market beta, expected shortfall, turnover in dollars and each holding's share of risk. Proposals ignore trading costs beyond the turnover limit and describe the past sample. They are a starting point, not investment advice.
+
 ## Event replay
 
 Event replay starts with the tickers in the editor. Choose a dated basket under **Holdings for replay** to search its tickers, or filter announcements to one holding. When connected, the app automatically searches Reflexivity for matching company catalysts and earnings recaps. The optional local market sample includes a dated set of announcements for its covered tickers. You can also enter a timestamped custom event. Opening an event or a worked example uses separate analysis inputs and preserves the editor, cash and exposure grid. Reflexivity publication time can be edited to the first public disclosure. Replay 1, 5, 63, 126 or 252 sessions once the complete horizon exists. The default starts at the first regular U.S. close after publication, with an override for early closes. Equity total returns compound, and prior-day basket value times current weight times daily stock return gives each holding’s linked contribution. The displayed benchmark is SPX price return. Compare with a genuinely pre-event saved version where available; the current editor is a hypothetical starting portfolio.
